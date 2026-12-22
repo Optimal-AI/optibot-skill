@@ -27,6 +27,8 @@ optibot --version
   Both packages provide the `optibot` command, so the uninstall comes first; it does nothing if the old package is not there. Check `optibot --version` again. If it is still below 0.4.0, another copy is earlier on the PATH: show the user the output of `which optibot` (`where.exe optibot` on Windows; plain `where` is an alias for `Where-Object` in PowerShell) and stop there rather than deleting files yourself.
 - **0.4.0 or later:** carry on. Agent review mode needs 0.8.0, covered in its own section.
 
+The Agent Credits refusals in [Troubleshooting](#troubleshooting) (exit codes 3 and 7, and the top-up link) need the CLI release after 0.11.0. An older CLI reports a review refused for a low Agent Credits balance as "Your plan does not include code reviews", so if a user who has a plan sees that message, tell them to run `npm install -g @optimalai/optibot` so the next run reports the refusal correctly. Do not rerun the review only to see the message: a refused review still counts against the daily quota.
+
 The package is `@optimalai/optibot`. Never install, or tell the user to install, the unscoped `optibot` package.
 
 ## Authentication
@@ -150,7 +152,7 @@ The `--json` flag makes the CLI return machine-readable findings instead of form
 
 - `--related <path>` (repeatable) — extra context files the reviewer should read that are not part of the diff, for example an interface the changed code implements or a caller of the changed function.
 - `--diagnostics <file>` — a file containing local `tsc`/`eslint` output, so the reviewer can weigh its findings against what your own tools already report.
-- `--max-agent-rounds <n>` — advanced: caps how many review rounds the CLI runs, including its automatic resubmit when the reviewer reports `missingContext`. Accepts `1`-`3` (default `2`). `1` disables the auto-resubmit (a single fast pass, cheapest and most deterministic — good for CI); `3` allows one extra round for a large cross-file change. Each round is one billed review, which is why the range is capped.
+- `--max-agent-rounds <n>` — advanced: caps how many review rounds the CLI runs, including its automatic resubmit when the reviewer reports `missingContext`. Accepts `1`-`3` (default `2`). `1` disables the auto-resubmit (a single fast pass, cheapest and most deterministic — good for CI); `3` allows one extra round for a large cross-file change. Each round counts as one review, and past the plan's monthly allowance it is paid from Agent Credits, which is why the range is capped.
 
 **How it differs from full mode.** The plain `optibot review` (and its `-b` / `--diff` variants above) is a thorough, multi-pass review that returns a human-facing Summary plus File Comments. Agent mode is a single fast pass tuned for a coding agent that already has the code: it returns structured findings, trades some recall for higher precision, and is meant to be consumed and acted on programmatically. Reach for full mode when a person is reading the output; reach for agent mode when you are.
 
@@ -209,7 +211,7 @@ If the response's `missingContext` array is non-empty, the reviewer is telling y
 optibot review --agent --json --related path/to/first.ts --related path/to/second.ts
 ```
 
-Each resubmit round spends one review from your daily quota, so do not loop indefinitely — cap it at about **2 rounds**. Do not match findings across rounds by `id`: the service derives an id from the reviewer's own wording, and the reviewer rephrases itself on every call, so the same defect comes back under a different id. Compare the file, the line range, and the category instead. Once `missingContext` comes back empty or absent (or you have hit the 2-round cap), you are done.
+Each resubmit round counts as one review, and past the plan's monthly allowance it is paid from Agent Credits, so do not loop indefinitely — cap it at about **2 rounds**. Do not match findings across rounds by `id`: the service derives an id from the reviewer's own wording, and the reviewer rephrases itself on every call, so the same defect comes back under a different id. Compare the file, the line range, and the category instead. Once `missingContext` comes back empty or absent (or you have hit the 2-round cap), you are done.
 
 The CLI already enforces this cap for you: its automatic resubmit is bounded by `AGENT_MAX_ROUNDS` (default **2**), and you can tune that bound with `--max-agent-rounds <1-3>` — set `1` to turn the auto-resubmit off entirely (single pass), or `3` to allow one more round. Through the MCP `review_agent` tool (`@optimalai/optibot-mcp` 1.6.0 or later) there is no such counter: the tool is a single-shot primitive and the host drives every resubmit by re-calling it with `relatedPaths`, so the host owns the round count there.
 
@@ -251,9 +253,14 @@ The most powerful pattern is reviewing before committing or opening a PR:
 | Error | Meaning | Fix |
 |-------|---------|-----|
 | Authentication failed (401) | Token expired or invalid API key | Run `optibot login` or check `OPTIBOT_API_KEY` |
-| Review limit reached (429) | Daily quota exhausted | Wait for reset (shown in error) or contact getoptimal.ai |
+| Daily review limit reached (429) | The user's daily quota is used up | Wait for the reset shown in the error message |
+| Trial review limit reached (429, `TRIAL_REVIEW_LIMIT_REACHED`) | The organization used all the reviews included in its trial. Waiting for the daily reset does not help. | Do not retry. Tell the developer to upgrade at the link in the message (agents.getoptimal.ai/dashboard/billing). |
+| Review limit reached (429, `MAX_REVIEW_LIMIT_REACHED`) | The organization reached its total review limit. Waiting for the daily reset does not help. | Do not retry. Tell the developer to contact getoptimal.ai/contact to raise the limit. |
 | No seat assigned (403) | User not assigned in their org | Ask org admin to assign a seat |
-| Plan doesn't include reviews (402) | Free/basic plan | Upgrade at getoptimal.ai |
+| Plan doesn't include reviews (402, no `code`; the CLI exits with code 1) | The organization's plan does not include reviews | Upgrade at getoptimal.ai |
+| Review not started: you reached the limit of reviews included in your plan (402, `REVIEW_BALANCE_TOO_LOW`; the CLI exits with code 3) | The organization used the reviews included in its plan this month, and its Agent Credits balance is too low to pay for more | Do not retry. Tell the developer to add Agent Credits at the link in the message, or to contact billing. In agent mode, the rounds that finished before the refusal are still valid. |
+| Scan refused: no subscription (402; the CLI exits with code 7) | The organization has no active or trial subscription, so it cannot run security scans | Do not retry, and do not suggest adding Agent Credits, which does not help here. Tell the developer to upgrade the organization's subscription on the billing page of the Optibot dashboard. |
+| Scan refused: not enough Agent Credits (402; the CLI exits with code 3) | The organization's Agent Credits balance is below what the scan needs | Do not retry. Tell the developer to add Agent Credits at the link in the message. |
 | No changes to review | Empty diff | Make some changes first, or use `-b` to compare branches |
 | Not a git repository | Running outside a repo | `cd` into a git project first |
 
