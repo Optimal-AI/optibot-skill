@@ -31,7 +31,7 @@ The Agent Credits and subscription refusals in [Troubleshooting](#troubleshootin
 
 CLI 0.9.0 or later prints the trial and organization review limit refusals (429) as "Trial Review Limit Reached" and "Review Limit Reached". If an older CLI reports a daily limit without a distinct error `code`, do not assume the daily reset will help: tell the user to update the CLI without waiting for the reset.
 
-CLI 0.11.0 and older print "Your plan does not include code reviews" for every review 402, including a refusal for a low Agent Credits balance, so that message alone does not tell you the cause: do not tell the user to upgrade the plan or to add Agent Credits on the strength of it. Tell them to run `npm install -g @optimalai/optibot` so the next run reports the refusal correctly, and to check the billing page of the Optibot dashboard in the meantime. Do not rerun the review only to see the message: a review refused with a 402 still counts against the daily quota.
+CLI 0.11.0 and older print "Your plan does not include code reviews" for every review 402, including a refusal for a low Agent Credits balance. Do not recommend upgrading the plan or adding Agent Credits based on that message alone; direct the user to the billing page of the Optibot dashboard. Recommend `npm install -g @optimalai/optibot` only once the CLI release that distinguishes these refusals is available on npm. Do not rerun the review only to identify the refusal: a review refused with a 402 still counts against the daily quota.
 
 The package is `@optimalai/optibot`. Never install, or tell the user to install, the unscoped `optibot` package.
 
@@ -257,7 +257,7 @@ The most powerful pattern is reviewing before committing or opening a PR:
 | Error | Meaning | Fix |
 |-------|---------|-----|
 | Authentication failed (401) | Token expired or invalid API key | Run `optibot login` or check `OPTIBOT_API_KEY` |
-| Daily review limit reached (429) | The user's daily quota is used up | Wait for the reset shown in the error message |
+| Daily review limit reached (429) | The user's daily quota is used up | Wait for the reset shown in the error message. On a CLI older than 0.9.0 this message can also mean a trial or organization limit, so follow the note in [Prerequisites](#prerequisites) instead. |
 | Trial review limit reached (429, `TRIAL_REVIEW_LIMIT_REACHED`; the CLI prints "Trial Review Limit Reached" and exits with code 1) | The organization used all the reviews included in its trial. Waiting for the daily reset does not help. | Do not retry. Tell the developer to upgrade at the link in the message (agents.getoptimal.ai/dashboard/billing). |
 | Review limit reached (429, `MAX_REVIEW_LIMIT_REACHED`; the CLI prints "Review Limit Reached" and exits with code 1) | The organization reached its total review limit. Waiting for the daily reset does not help. | Do not retry. Tell the developer to contact getoptimal.ai/contact to raise the limit. |
 | No seat assigned (403) | User not assigned in their org | Ask org admin to assign a seat |
