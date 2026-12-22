@@ -12,12 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Troubleshooting rows for the trial review limit (`TRIAL_REVIEW_LIMIT_REACHED`) and the organization review limit (`MAX_REVIEW_LIMIT_REACHED`). Both are HTTP 429 like the daily limit, but waiting for the daily reset does not help, so the skill tells the agent not to retry.
 - A troubleshooting row for a review refused because the organization used the reviews included in its plan and its Agent Credits balance is too low (HTTP 402, `REVIEW_BALANCE_TOO_LOW`, CLI exit code 3). The agent tells the developer to add Agent Credits at the link in the message and does not retry.
 - Troubleshooting rows for the two security scan refusals: no subscription (HTTP 402, CLI exit code 7) and not enough Agent Credits (HTTP 402, CLI exit code 3).
-- A note in Prerequisites that these refusals need the CLI release after 0.11.0, and that an older CLI reports the balance refusal as "Your plan does not include code reviews".
+- A note in Prerequisites that these refusals need the CLI release after 0.11.0, that the rows apply only when the CLI reports their code or exit code, and that the "Your plan does not include code reviews" message of an older CLI does not tell the agent which cause applies.
 
 ### Changed
 
 - The "Plan doesn't include reviews" row applies only to a 402 without a `code`, so an agent no longer tells a developer who has a plan to upgrade it.
-- Agent-mode rounds are described as counting as one review each, paid from Agent Credits past the plan's monthly allowance, instead of "one billed review" and "one review from your daily quota".
+- Agent-mode rounds are described as counting as one review each, paid from Agent Credits past the plan's monthly allowance where the plan allows that, instead of "one billed review" and "one review from your daily quota".
 
 ## [1.3.2] - 2026-09-28
 
